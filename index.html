@@ -1,0 +1,427 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Sats Town</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one-screen phone game. HUD on top, town map in the middle, tab bar at the bottom, action sheet slides over the map. Single committed dusk look. */
+:root{
+  color-scheme:dark;
+  --night:#1c1830; --panel:#27213f; --panel2:#342c54; --line:#4a4072;
+  --cream:#f6eedd; --muted:#b3a8cf; --sat:#f7931a; --leaf:#5fbf8f; --rose:#ef6f8a; --ink:#1c1830;
+  --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;
+  --body:"Figtree","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+html,body{height:100%}
+body{background:var(--night);color:var(--cream);font-family:var(--body);font-size:15px;line-height:1.45}
+#app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding-inline:16px;padding-block:10px;gap:10px;position:relative}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sat);outline-offset:2px}
+h1,h2{font-family:var(--display);margin:0;text-wrap:balance}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* HUD */
+#hud{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#bal{font-size:26px;font-weight:700;color:var(--sat);line-height:1}
+#bal small{font-size:12px;color:var(--muted);font-weight:500;margin-left:4px}
+#who{font-size:12px;color:var(--muted)}
+.grow{flex:1;min-width:0}
+.bars{display:grid;gap:5px;width:120px}
+.bar{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.track{height:7px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px;transition:width .3s}
+#fH{background:var(--rose)} #fE{background:var(--leaf)}
+
+/* Stage */
+#stage{flex:1;min-height:0;position:relative;border-radius:14px;overflow:hidden;background:var(--panel)}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+.pane{position:absolute;inset:0;background:var(--panel);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.pane h2{font-size:20px}
+.pane p{margin:0;color:var(--muted)}
+.q{background:var(--panel2);border-radius:10px;padding:12px;display:grid;gap:4px}
+.q b{font-weight:600}
+.q.done{opacity:.6}
+.q .tag{font-size:12px;color:var(--sat)}
+.q.done .tag{color:var(--leaf)}
+.trail{background:var(--panel2);border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.hop{background:var(--night);border-radius:6px;padding:3px 8px}
+.hop.me{background:var(--sat);color:var(--ink);font-weight:600}
+.arrow{color:var(--muted)}
+.tx{display:flex;justify-content:space-between;gap:10px;font-size:13px;border-bottom:1px solid var(--panel2);padding-block:6px}
+.tx span:first-child{min-width:0}
+.in{color:var(--leaf)} .out{color:var(--rose)}
+.link{color:var(--muted);text-decoration:underline;font-size:13px;align-self:flex-start}
+
+/* Tabs */
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#tabs button{padding:10px 4px;border-radius:10px;background:var(--panel);font-weight:600;color:var(--muted)}
+#tabs button[aria-selected="true"]{background:var(--sat);color:var(--ink)}
+
+/* Sheet */
+#sheet{position:absolute;left:16px;right:16px;bottom:64px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;max-height:70%;overflow-y:auto;z-index:5}
+#sheet h2{font-size:19px}
+#sheet p{margin:0;color:var(--muted)}
+.act{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--night);border-radius:10px;padding:11px 12px}
+.act span{min-width:0}
+.act small{display:block;color:var(--muted);font-size:12px}
+.act .num{color:var(--sat);white-space:nowrap}
+.act:disabled{opacity:.45;cursor:not-allowed}
+.close{justify-self:end;color:var(--muted);font-size:13px;text-decoration:underline}
+.big{font-family:var(--mono);font-size:15px;background:var(--night);border-radius:8px;padding:10px;color:var(--sat);overflow-wrap:anywhere}
+
+#toast{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:var(--cream);color:var(--ink);padding:8px 14px;border-radius:20px;font-weight:600;font-size:13px;z-index:9;max-width:calc(100% - 48px);text-align:center}
+
+/* Start */
+#start{position:absolute;inset:0;background:var(--night);z-index:10;overflow-y:auto;padding:24px 16px;display:flex;flex-direction:column;gap:14px;max-width:520px;margin:0 auto}
+#start h1{font-size:40px;font-weight:800;line-height:1}
+#start h1 em{font-style:normal;color:var(--sat)}
+#start p{margin:0;color:var(--muted);max-width:46ch}
+#start label{font-size:13px;color:var(--muted);display:grid;gap:6px}
+#nm{font:inherit;color:var(--cream);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.role{display:grid;gap:2px;text-align:left;background:var(--panel);border:2px solid transparent;border-radius:12px;padding:12px 14px;width:100%}
+.role[aria-pressed="true"]{border-color:var(--sat)}
+.role b{font-family:var(--display);font-size:18px}
+.role small{color:var(--muted)}
+.role .num{color:var(--sat);font-size:13px}
+#go{background:var(--sat);color:var(--ink);font-weight:700;border-radius:12px;padding:14px;font-size:16px}
+.note{font-size:12px}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+
+<div id="app">
+  <div id="hud">
+    <div class="grow">
+      <div id="bal" class="num">0<small>sats</small></div>
+      <div id="who"></div>
+    </div>
+    <div class="bars">
+      <div class="bar">Hunger<div class="track"><div class="fill" id="fH"></div></div></div>
+      <div class="bar">Energy<div class="track"><div class="fill" id="fE"></div></div></div>
+    </div>
+  </div>
+  <div id="stage">
+    <canvas id="cv" aria-label="Town map. Tap a building to go there."></canvas>
+    <div class="pane" id="pQuests" hidden></div>
+    <div class="pane" id="pSats" hidden></div>
+  </div>
+  <div id="tabs" role="tablist">
+    <button role="tab" data-tab="town" aria-selected="true">Town</button>
+    <button role="tab" data-tab="quests" aria-selected="false">Quests</button>
+    <button role="tab" data-tab="sats" aria-selected="false">My sats</button>
+  </div>
+  <div id="sheet" hidden></div>
+  <div id="toast" hidden></div>
+</div>
+
+<div id="start">
+  <h1>Sats <em>Town</em></h1>
+  <p>Live in a small town where everybody earns and spends in sats. Work, eat, pay rent, and watch where your money goes after it leaves your hands.</p>
+  <label for="nm">Your name
+    <input id="nm" maxlength="14" value="Amina" autocomplete="off">
+  </label>
+  <div id="roles" style="display:grid;gap:8px"></div>
+  <button id="go">Enter the town</button>
+  <p class="note">Prototype. All sats here are test sats with no real value.</p>
+</div>
+
+<script>
+const ROLES={
+  student:{label:'Student',start:100,wage:110,cost:20,work:'Bright Minds School',job:'Tutor a class',memo:'school fees',perk:'Quest rewards pay 50% more'},
+  trader:{label:'Trader',start:250,wage:140,cost:30,work:'Kasuwa Market',job:'Run your stall',memo:'market goods',perk:'Starts with the most sats'},
+  driver:{label:'Driver',start:150,wage:125,cost:25,work:'Motor Park',job:'Drive a route',memo:'park ticket',perk:'Keke rides at half price'}
+};
+const PLACES={
+  home:{x:62,y:80,name:'Home',c:'#c8553d'},
+  work:{x:296,y:80,name:'Work',c:'#4f7fd6'},
+  square:{x:180,y:210,name:'Town Square',c:'#8a7fb5'},
+  food:{x:66,y:340,name:"Mama Tee's",c:'#e0a23b'},
+  farm:{x:296,y:340,name:"Ladi's Farm",c:'#5fbf8f'}
+};
+const NPC={
+  mama:{name:'Mama Tee',x:66,y:340},ladi:{name:'Farmer Ladi',x:296,y:340},
+  musa:{name:'Keke Musa',x:236,y:150},baba:{name:'Landlord Baba',x:104,y:104},
+  boss:{name:'Work',x:296,y:80},town:{name:'Town Treasury',x:180,y:210},
+  busker:{name:'Busker Sani',x:140,y:240}
+};
+const ROUTES={mama:['ladi','boss'],musa:['mama','ladi','boss'],baba:['musa','mama','boss'],busker:['mama','ladi','boss']};
+const HOPMEMO={ladi:'ingredients',mama:'lunch',musa:'keke ride'};
+const QUESTS=[
+  {id:'first',name:'First sats',text:'Work one shift at your job.',pay:50},
+  {id:'tip',name:'Tip a stranger',text:'Send 10 sats to Busker Sani in the Town Square.',pay:40},
+  {id:'save',name:'Sleep on 200',text:'Go to bed with at least 200 sats left after rent.',pay:60},
+  {id:'circle',name:'Close the circle',text:'Get paid wages that include sats you spent earlier.',pay:100}
+];
+const LESSONS={
+  sat:{t:'What is a sat?',b:'A sat (short for satoshi) is the smallest piece of a bitcoin. One bitcoin is 100,000,000 sats, the same way one naira is 100 kobo. Nobody needs a whole bitcoin to use Bitcoin. You just paid with sats the way people pay with small notes.',big:'1 BTC = 100,000,000 sats'},
+  circle:{t:'You just closed the circle',b:'Some of the sats in your wages are sats you spent earlier. They went from you to a shop, from the shop to a supplier, to your employer, and back to you. When money keeps moving between people in sats and never has to be changed into naira, that is a Bitcoin circular economy. Open My sats to see the full path.'}
+};
+const W=360,H=420;
+let S=null,sel='student',coins=[],moving=null,toastT=0;
+const $=id=>document.getElementById(id);
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const fmt=n=>Math.round(n).toLocaleString('en');
+const R=()=>ROLES[S.role];
+const nameOf=id=>id==='you'?S.name:id==='boss'?R().work:NPC[id].name;
+const posOf=id=>id==='you'?{x:S.x,y:S.y}:NPC[id];
+
+function save(){try{localStorage.setItem('satstown1',JSON.stringify(S))}catch(e){}}
+function load(){try{const s=JSON.parse(localStorage.getItem('satstown1'));if(s&&s.role&&ROLES[s.role])return s}catch(e){}return null}
+
+function newGame(name,role){
+  S={name,role,x:PLACES.home.x,y:PLACES.home.y+34,at:'home',day:1,time:7,hunger:70,energy:90,shifts:0,
+     bal:{you:0,mama:2000,ladi:2000,musa:2000,baba:2000,boss:5000,town:100000,busker:50},
+     tx:[],chains:[],quests:{},lessons:{},n:0};
+  pay('town','you',ROLES[role].start,'Starter sats (test faucet)');
+  save();
+}
+function pay(from,to,amt,memo,origin){
+  amt=Math.round(amt);
+  S.bal[from]-=amt;S.bal[to]+=amt;
+  const tx={id:++S.n,from,to,amt,memo,origin:origin||null,day:S.day};
+  S.tx.push(tx);
+  const a=posOf(from),b=posOf(to);
+  coins.push({x0:a.x,y0:a.y,x1:b.x,y1:b.y,t0:performance.now(),amt});
+  if(from==='you'&&ROUTES[to]){
+    S.chains.push({origin:tx.id,holder:to,route:ROUTES[to].slice(),amt,next:Date.now()+2600,state:'moving'});
+    if(!S.lessons.sat){S.lessons.sat=1;setTimeout(()=>lesson('sat'),1200)}
+  }
+  return tx;
+}
+function tickChains(){
+  const now=Date.now();let ch=false;
+  for(const c of S.chains){
+    if(c.state!=='moving'||now<c.next)continue;
+    const to=c.route.shift(),amt=Math.max(1,Math.round(c.amt*.7));
+    pay(c.holder,to,amt,to==='boss'?R().memo:HOPMEMO[to],c.origin);
+    c.holder=to;c.amt=amt;c.next=now+2600;ch=true;
+    if(to==='boss')c.state='atBoss';
+  }
+  if(ch){save();if(!$('pSats').hidden)renderSats()}
+}
+function level(){return S.shifts>=8?3:S.shifts>=3?2:1}
+function wage(){return Math.round(R().wage*(1+.4*(level()-1)))}
+function hours(h){S.time+=h;S.hunger=Math.max(0,S.hunger-4*h)}
+function doneQuest(id){
+  if(S.quests[id])return;
+  S.quests[id]=1;
+  const q=QUESTS.find(q=>q.id===id),amt=Math.round(q.pay*(S.role==='student'?1.5:1));
+  pay('town','you',amt,'Quest: '+q.name);
+  toast('Quest done: '+q.name+'  +'+amt+' sats');
+}
+
+/* ---------- actions ---------- */
+function work(){
+  const r=R();
+  if(S.hunger<=10)return toast('Too hungry to work. Go and eat first.');
+  if(S.energy<r.cost)return toast('Too tired. Go home and sleep.');
+  if(S.time>=21)return toast('Work is closed for the night.');
+  S.energy-=r.cost;hours(3);S.shifts++;
+  const before=level();
+  const tx=pay('boss','you',wage(),'Wages: '+r.job);
+  const back=S.chains.filter(c=>c.state==='atBoss');
+  back.forEach(c=>{c.state='returned';c.wageTx=tx.id});
+  doneQuest('first');
+  if(back.length){doneQuest('circle');if(!S.lessons.circle){S.lessons.circle=1;setTimeout(()=>lesson('circle'),1300)}}
+  if(S.shifts===3||S.shifts===8)toast('Promoted to level '+before+'. Your wage went up.');
+  after();
+}
+function eat(price,gain,what){
+  if(S.bal.you<price)return toast('Not enough sats for that.');
+  pay('you','mama',price,what);S.hunger=Math.min(100,S.hunger+gain);hours(.5);after();
+}
+function sleep(){
+  if(S.bal.you>=100){pay('you','baba',100,'Rent for the night');S.energy=100;toast('Rent paid. You slept well.')}
+  else{S.energy=Math.max(S.energy,50);toast('No rent money. You slept badly on the veranda.')}
+  if(S.bal.you>=200)doneQuest('save');
+  S.day++;S.time=7;S.hunger=Math.max(0,S.hunger-20);after();
+}
+function tip(){
+  if(S.bal.you<10)return toast('You need 10 sats to tip.');
+  pay('you','busker',10,'Tip for the music');doneQuest('tip');after();
+}
+function oddJob(){
+  if(S.energy<10)return toast('Too tired even for this.');
+  S.energy-=10;hours(1);pay('town','you',40,'Odd job: swept the square');after();
+}
+function after(){save();render();closeSheet();if(S.time>=22)toast('It is late. Go home and sleep.')}
+
+/* ---------- movement ---------- */
+function goTo(key,keke){
+  const p=PLACES[key],tx=p.x,ty=p.y+34,d=Math.hypot(tx-S.x,ty-S.y);
+  if(keke){
+    const fare=S.role==='driver'?15:30;
+    if(S.bal.you<fare)return toast('Not enough sats for keke.');
+    pay('you','musa',fare,'Keke ride to '+placeName(key));hours(.25);
+  }else{S.energy=Math.max(0,S.energy-Math.round(d/35));hours(d/160)}
+  closeSheet();
+  moving={x0:S.x,y0:S.y,x1:tx,y1:ty,t0:performance.now(),dur:keke?450:Math.max(300,d*6),key};
+  render();
+}
+function placeName(k){return k==='work'?R().work:PLACES[k].name}
+function tapPlace(key){
+  if(moving)return;
+  if(S.at===key)return openPlace(key);
+  const p=PLACES[key],d=Math.hypot(p.x-S.x,p.y+34-S.y),fare=S.role==='driver'?15:30;
+  if(d<140)return goTo(key);
+  sheet('Go to '+placeName(key),'It is a long way. Walking is free but tires you. A keke is fast but costs sats.',[
+    {l:'Walk',s:'Uses about '+Math.round(d/35)+' energy',r:'free',fn:()=>goTo(key)},
+    {l:'Take a keke',s:'Pay Keke Musa',r:fare+' sats',fn:()=>goTo(key,true),off:S.bal.you<fare}
+  ]);
+}
+function openPlace(key){
+  const r=R();
+  if(key==='home')sheet('Home','Sleeping ends the day. Landlord Baba collects 100 sats rent each night.',[
+    {l:'Sleep until morning',s:'Restores all energy',r:'100 sats',fn:sleep}]);
+  if(key==='work')sheet(r.work,'Level '+level()+' '+r.label.toLowerCase()+'. A shift takes 3 hours and '+r.cost+' energy.',[
+    {l:r.job,s:'Paid in sats by '+r.work,r:'+'+wage()+' sats',fn:work}]);
+  if(key==='food')sheet("Mama Tee's","Hot food. Mama Tee buys her ingredients from Ladi's Farm.",[
+    {l:'Jollof rice and chicken',s:'Fills you up well',r:'80 sats',fn:()=>eat(80,45,'Jollof rice and chicken'),off:S.bal.you<80},
+    {l:'Puff-puff',s:'A small snack',r:'30 sats',fn:()=>eat(30,15,'Puff-puff'),off:S.bal.you<30}]);
+  if(key==='farm')sheet("Ladi's Farm",'Farmer Ladi grows the rice and tomatoes Mama Tee cooks. He does not sell to walk-ins. Watch the coins on the map to see who pays him.',[]);
+  if(key==='square')sheet('Town Square','Busker Sani is playing. The notice board has small jobs.',[
+    {l:'Tip Busker Sani',s:'Send sats straight to another person',r:'10 sats',fn:tip,off:S.bal.you<10},
+    {l:'Sweep the square',s:'Odd job, 1 hour, 10 energy',r:'+40 sats',fn:oddJob}]);
+}
+
+/* ---------- UI ---------- */
+function sheet(title,text,acts,big){
+  const s=$('sheet');s.replaceChildren();
+  s.append(el('h2','',title),el('p','',text));
+  if(big)s.append(el('div','big',big));
+  for(const a of acts||[]){
+    const b=el('button','act'),l=el('span','',a.l);
+    if(a.s)l.append(el('small','',a.s));
+    b.append(l,el('span','num',a.r||''));b.disabled=!!a.off;b.onclick=a.fn;s.append(b);
+  }
+  const c=el('button','close','Close');c.onclick=closeSheet;s.append(c);s.hidden=false;
+}
+function closeSheet(){$('sheet').hidden=true}
+function lesson(k){const L=LESSONS[k];tab('town');sheet(L.t,L.b,[],L.big);save()}
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+function clock(){const h=Math.floor(S.time)%24,m=Math.round((S.time%1)*60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')}
+function render(){
+  $('bal').firstChild.nodeValue=fmt(S.bal.you);
+  $('who').textContent=S.name+' · '+R().label+' L'+level()+' · Day '+S.day+', '+clock();
+  $('fH').style.width=S.hunger+'%';$('fE').style.width=S.energy+'%';
+  if(!$('pQuests').hidden)renderQuests();
+  if(!$('pSats').hidden)renderSats();
+}
+function tab(name){
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));
+  $('pQuests').hidden=name!=='quests';$('pSats').hidden=name!=='sats';
+  if(name!=='town')closeSheet();
+  render();
+}
+function renderQuests(){
+  const p=$('pQuests');p.replaceChildren(el('h2','','Side quests'),el('p','','Each one pays bonus sats from the Town Treasury.'));
+  for(const q of QUESTS){
+    const d=S.quests[q.id],c=el('div','q'+(d?' done':''));
+    const amt=Math.round(q.pay*(S.role==='student'?1.5:1));
+    c.append(el('b','',q.name),el('span','',q.text),el('span','tag num',d?'Done':'+'+amt+' sats'));p.append(c);
+  }
+}
+function renderSats(){
+  const p=$('pSats');p.replaceChildren(el('h2','','Follow your sats'));
+  if(!S.chains.length)p.append(el('p','','Spend some sats on food, a keke or rent. Then come back here to see where they travel next.'));
+  for(const c of S.chains.slice().reverse().slice(0,6)){
+    const first=S.tx.find(t=>t.id===c.origin),hops=S.tx.filter(t=>t.origin===c.origin),row=el('div','trail');
+    row.append(el('span','hop me','You'));
+    for(const t of [first,...hops]){
+      row.append(el('span','arrow num',t.amt+' →'),el('span','hop',nameOf(t.to)));
+    }
+    if(c.state==='returned')row.append(el('span','arrow','wages →'),el('span','hop me','You'));
+    else row.append(el('span','arrow',c.state==='atBoss'?'waiting for your next shift':'still moving…'));
+    p.append(row);
+  }
+  p.append(el('h2','','History'));
+  for(const t of S.tx.filter(t=>t.from==='you'||t.to==='you').slice().reverse().slice(0,25)){
+    const r=el('div','tx'),inn=t.to==='you';
+    r.append(el('span','',t.memo),el('span','num '+(inn?'in':'out'),(inn?'+':'−')+fmt(t.amt)));p.append(r);
+  }
+  const rs=el('button','link','Start over');
+  rs.onclick=()=>{if(rs.dataset.sure){try{localStorage.removeItem('satstown1')}catch(e){}S=null;showStart()}else{rs.dataset.sure=1;rs.textContent='Tap again to erase this game'}};
+  p.append(rs);
+}
+
+/* ---------- canvas ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');let sc=1,ox=0,oy=0;
+function fit(){
+  const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  cv.width=r.width*d;cv.height=r.height*d;
+  sc=Math.min(r.width/W,r.height/H);ox=(r.width-W*sc)/2;oy=(r.height-H*sc)/2;
+  cx.setTransform(d*sc,0,0,d*sc,d*ox,d*oy);
+}
+function house(p,label,here){
+  cx.fillStyle='rgba(0,0,0,.18)';cx.fillRect(p.x-30,p.y+14,64,8);
+  cx.fillStyle=p.c;cx.fillRect(p.x-28,p.y-14,56,32);
+  cx.fillStyle='#2a2340';cx.beginPath();cx.moveTo(p.x-34,p.y-14);cx.lineTo(p.x,p.y-36);cx.lineTo(p.x+34,p.y-14);cx.fill();
+  cx.fillStyle='#f6eedd';cx.fillRect(p.x-6,p.y+2,12,16);
+  cx.font='600 11px Figtree,sans-serif';cx.textAlign='center';
+  const w=cx.measureText(label).width+12;
+  cx.fillStyle=here?'#f7931a':'#1c1830';cx.beginPath();cx.roundRect(p.x-w/2,p.y-56,w,17,8);cx.fill();
+  cx.fillStyle=here?'#1c1830':'#f6eedd';cx.fillText(label,p.x,p.y-44);
+}
+function dot(x,y,c,r){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
+function draw(now){
+  if(!S)return requestAnimationFrame(draw);
+  tickChains();
+  if(moving){
+    const k=Math.min(1,(now-moving.t0)/moving.dur);
+    S.x=moving.x0+(moving.x1-moving.x0)*k;S.y=moving.y0+(moving.y1-moving.y0)*k;
+    if(k>=1){S.at=moving.key;moving=null;save();openPlace(S.at)}
+  }
+  cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.restore();
+  cx.fillStyle='#3d6b5c';cx.beginPath();cx.roundRect(0,0,W,H,12);cx.fill();
+  cx.strokeStyle='#d9c79a';cx.lineWidth=20;cx.lineCap='round';cx.lineJoin='round';
+  cx.beginPath();cx.moveTo(62,118);cx.lineTo(296,118);cx.lineTo(296,376);cx.lineTo(66,376);cx.closePath();cx.stroke();
+  cx.beginPath();cx.moveTo(180,118);cx.lineTo(180,376);cx.moveTo(62,246);cx.lineTo(296,246);cx.stroke();
+  dot(180,228,'#d9c79a',44);dot(180,228,'#8a7fb5',10);
+  cx.fillStyle='#2f5749';for(let i=0;i<4;i++)cx.fillRect(250+i*24,292,14,20);
+  for(const k in PLACES){if(k==='square')continue;house(PLACES[k],placeName(k),S.at===k&&!moving)}
+  cx.font='600 11px Figtree,sans-serif';cx.textAlign='center';cx.fillStyle='#1c1830';cx.fillText('Town Square',180,200);
+  dot(NPC.musa.x,NPC.musa.y,'#ffd166',9);cx.fillStyle='#1c1830';cx.fillText('Keke',NPC.musa.x,NPC.musa.y-13);
+  dot(NPC.busker.x,NPC.busker.y,'#ef6f8a',6);
+  dot(S.x,S.y,'#f7931a',10);dot(S.x,S.y,'#f6eedd',6);
+  coins=coins.filter(c=>now-c.t0<1100);
+  for(const c of coins){
+    const k=(now-c.t0)/1100,x=c.x0+(c.x1-c.x0)*k,y=c.y0+(c.y1-c.y0)*k-Math.sin(k*Math.PI)*26;
+    dot(x,y,'#1c1830',9);dot(x,y,'#f7931a',7);
+    cx.fillStyle='#1c1830';cx.font='700 9px JetBrains Mono,monospace';cx.fillText(c.amt,x,y+3);
+  }
+  requestAnimationFrame(draw);
+}
+cv.addEventListener('click',e=>{
+  if(!S)return;
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left-ox)/sc,y=(e.clientY-r.top-oy)/sc;
+  let best=null,bd=58;
+  for(const k in PLACES){const p=PLACES[k],d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=k}}
+  if(best)tapPlace(best);else closeSheet();
+});
+window.addEventListener('resize',fit);
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+
+/* ---------- start ---------- */
+function showStart(){
+  const box=$('roles');box.replaceChildren();
+  for(const k in ROLES){
+    const r=ROLES[k],b=el('button','role');b.setAttribute('aria-pressed',k===sel);
+    b.append(el('b','',r.label),el('small','','Works at '+r.work+'. '+r.perk+'.'),el('span','num','Starts with '+r.start+' sats · '+r.wage+' sats per shift'));
+    b.onclick=()=>{sel=k;showStart()};box.append(b);
+  }
+  $('start').hidden=false;
+}
+$('go').onclick=()=>{
+  const n=($('nm').value||'').replace(/[^\p{L}\p{N} ]/gu,'').trim().slice(0,14)||'Player';
+  newGame(n,sel);begin();
+  toast('Welcome, '+n+'. Tap a building to go there.');
+};
+function begin(){$('start').hidden=true;moving=null;fit();tab('town')}
+function boot(d){
+  S=(d&&d.S)||load();
+  if(S)begin();else showStart();
+  requestAnimationFrame(draw);
+}
+window.claude?.hot?.snapshot?.(()=>({S}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data??{});
+</script>
+
+</body></html>
